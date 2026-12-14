@@ -32,7 +32,28 @@ class Prediction(BaseModel):
     txn_id: str
     fraud_probability: float
     is_fraud: bool
+    decision: Literal["approve", "review", "decline"]
     risk_signals: list[str]
     model_version: str
     latency_ms: float
     served_by: str
+
+
+class Credentials(BaseModel):
+    username: str = Field(max_length=64)
+    password: str = Field(max_length=256)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(max_length=256)
+    new_password: str = Field(max_length=256)
+
+
+class Review(BaseModel):
+    decision: Literal["confirmed", "legitimate"]
+    note: str = Field("", max_length=500)
+    block_card: bool = False
+
+
+class BlockRequest(BaseModel):
+    reason: str = Field("", max_length=200)

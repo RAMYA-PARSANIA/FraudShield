@@ -8,30 +8,40 @@
 </head>
 <body>
   <header class="topbar">
-    <div>
+    <div class="brand">
       <h1>FraudShield</h1>
-      <p class="subtitle">Real-time card transaction monitoring</p>
+      <nav aria-label="Sections">
+        <a href="#overview" data-nav="overview">Overview</a>
+        <a href="#cases" data-nav="cases">Review queue <span class="badge" id="nav-open" hidden>0</span></a>
+        <a href="#cards" data-nav="cards">Cards</a>
+        <a href="#check" data-nav="check">Check transaction</a>
+        <a href="#model" data-nav="model">Model</a>
+      </nav>
     </div>
     <div class="meta">
       <span class="chip" title="Model serving predictions">Model <strong id="model-version">–</strong></span>
       <span class="chip" title="Application build">Build <strong id="app-version">–</strong></span>
       <span class="chip" title="Pod that answered the last request">Pod <strong id="pod">–</strong></span>
+      <button type="button" class="user" id="user-button" title="Account"><span id="username">–</span></button>
+      <button type="button" id="logout">Sign out</button>
     </div>
   </header>
 
   <div id="banner" class="banner" hidden></div>
 
   <main>
-    <section class="tiles" aria-label="Summary">
-      <div class="tile"><span class="label">Transactions scored</span><span class="value" id="total">0</span></div>
-      <div class="tile"><span class="label">Flagged as fraud</span><span class="value" id="flagged">0</span></div>
-      <div class="tile"><span class="label">Fraud rate</span><span class="value" id="rate">0%</span></div>
-      <div class="tile"><span class="label">Throughput</span><span class="value" id="throughput">0</span><span class="unit">txn / min</span></div>
-      <div class="tile"><span class="label">Model latency</span><span class="value" id="latency">–</span><span class="unit">ms, last 50</span></div>
-    </section>
+    <!-- Overview -->
+    <section data-view="overview">
+      <div class="tiles" aria-label="Summary">
+        <div class="tile"><span class="label">Transactions scored</span><span class="value" id="total">0</span></div>
+        <div class="tile"><span class="label">Flagged as fraud</span><span class="value" id="flagged">0</span><span class="unit" id="rate">0% of traffic</span></div>
+        <a class="tile link" href="#cases"><span class="label">Open cases</span><span class="value" id="open-cases">0</span><span class="unit">waiting for review</span></a>
+        <a class="tile link" href="#cards"><span class="label">Blocked cards</span><span class="value" id="blocked-cards">0</span><span class="unit"><span id="declined">0</span> payments declined</span></a>
+        <div class="tile"><span class="label">Throughput</span><span class="value" id="throughput">0</span><span class="unit">txn / min</span></div>
+        <div class="tile"><span class="label">Model latency</span><span class="value" id="latency">–</span><span class="unit">ms, last 50</span></div>
+      </div>
 
-    <div class="columns">
-      <section class="panel feed">
+      <section class="panel">
         <div class="panel-head">
           <h2>Live transactions</h2>
           <label class="toggle"><input type="checkbox" id="only-flagged"> Flagged only</label>
@@ -41,7 +51,7 @@
             <thead>
               <tr>
                 <th>Time</th><th>Card</th><th>Merchant</th><th>City</th>
-                <th class="num">Amount</th><th class="num">Risk</th><th>Status</th><th>Signals</th>
+                <th class="num">Amount</th><th class="num">Risk</th><th>Decision</th><th>Signals</th>
               </tr>
             </thead>
             <tbody id="rows"></tbody>
@@ -49,15 +59,71 @@
           <p class="empty" id="empty">No transactions yet. Start the simulator to stream traffic.</p>
         </div>
       </section>
+    </section>
 
-      <aside>
+    <!-- Review queue -->
+    <section data-view="cases" hidden>
+      <div class="columns wide-aside">
         <section class="panel">
-          <h2>Check a transaction</h2>
-          <div class="presets">
-            <button type="button" data-preset="normal">Everyday purchase</button>
-            <button type="button" data-preset="suspicious">Suspicious</button>
+          <div class="panel-head">
+            <div class="segmented" role="group" aria-label="Case status">
+              <button type="button" data-status="open" class="active">Open <span id="count-open">0</span></button>
+              <button type="button" data-status="confirmed">Confirmed fraud <span id="count-confirmed">0</span></button>
+              <button type="button" data-status="legitimate">Legitimate <span id="count-legitimate">0</span></button>
+              <button type="button" data-status="all">All</button>
+            </div>
+            <div class="row">
+              <input type="search" id="case-search" placeholder="Card, merchant or city" aria-label="Search cases">
+              <a class="button" href="/api/reviews.csv" download>Export reviews (CSV)</a>
+            </div>
           </div>
-          <form id="check">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Flagged</th><th>Card</th><th>Merchant</th><th class="num">Amount</th><th class="num">Risk</th><th>Status</th></tr>
+              </thead>
+              <tbody id="case-rows"></tbody>
+            </table>
+            <p class="empty" id="case-empty">No cases here.</p>
+          </div>
+        </section>
+
+        <aside class="panel" id="case-detail">
+          <p class="empty">Select a case to review it.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Cards -->
+    <section data-view="cards" hidden>
+      <div class="columns wide-aside">
+        <section class="panel">
+          <form id="card-search" class="row">
+            <input name="card" placeholder="Card ID, e.g. C00042" aria-label="Card ID" required pattern="[A-Za-z0-9_\-]{1,32}">
+            <button type="submit" class="primary inline">Look up</button>
+          </form>
+          <div id="card-detail"><p class="empty">Look up a card to see its recent transactions and block or unblock it.</p></div>
+        </section>
+        <aside class="panel">
+          <h2>Blocked cards</h2>
+          <div id="blocked-list"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Check a transaction -->
+    <section data-view="check" hidden>
+      <div class="columns">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Check a transaction</h2>
+            <div class="presets">
+              <button type="button" data-preset="normal">Everyday purchase</button>
+              <button type="button" data-preset="suspicious">Suspicious</button>
+            </div>
+          </div>
+          <p class="muted">Scores the details with the live model. Nothing is recorded or added to the queue.</p>
+          <form id="check" class="grid-form">
             <label>Amount (₹)<input name="amount" type="number" min="1" step="0.01" required></label>
             <label>Category
               <select name="merchant_category">
@@ -78,27 +144,77 @@
             <label>Minutes since last txn<input name="minutes_since_last_txn" type="number" min="0" step="0.1" required></label>
             <label>Transactions in 24h<input name="txn_count_24h" type="number" min="0" required></label>
             <label>Amount vs usual spend<input name="amount_to_avg_ratio" type="number" min="0" step="0.01" required></label>
-            <label class="check"><input name="card_present" type="checkbox"> Card present</label>
-            <label class="check"><input name="is_foreign" type="checkbox"> Foreign location</label>
+            <div class="checks">
+              <label class="check"><input name="card_present" type="checkbox"> Card present</label>
+              <label class="check"><input name="is_foreign" type="checkbox"> Foreign location</label>
+            </div>
             <button type="submit" class="primary">Score transaction</button>
           </form>
-          <div id="result" class="result" hidden></div>
         </section>
+        <aside class="panel">
+          <h2>Result</h2>
+          <div id="result"><p class="empty">Fill in the details or pick a preset, then score it.</p></div>
+        </aside>
+      </div>
+    </section>
 
+    <!-- Model -->
+    <section data-view="model" hidden>
+      <div class="columns">
         <section class="panel">
-          <h2>Model</h2>
-          <dl class="model" id="model">
-            <dt>Algorithm</dt><dd id="m-type">–</dd>
-            <dt>Precision</dt><dd id="m-precision">–</dd>
-            <dt>Recall</dt><dd id="m-recall">–</dd>
-            <dt>ROC AUC</dt><dd id="m-auc">–</dd>
-            <dt>Threshold</dt><dd id="m-threshold">–</dd>
-            <dt>Trained</dt><dd id="m-trained">–</dd>
-          </dl>
+          <h2>Model selection at training time</h2>
+          <p class="muted" id="selection-note"></p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Candidate</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">Avg. precision</th><th class="num">ROC AUC</th><th class="num">Train time</th></tr>
+              </thead>
+              <tbody id="candidates"></tbody>
+            </table>
+          </div>
         </section>
-      </aside>
-    </div>
+        <aside>
+          <section class="panel">
+            <h2>Serving model</h2>
+            <dl class="model">
+              <dt>Version</dt><dd id="m-version">–</dd>
+              <dt>Algorithm</dt><dd id="m-type">–</dd>
+              <dt>Test precision</dt><dd id="m-precision">–</dd>
+              <dt>Test recall</dt><dd id="m-recall">–</dd>
+              <dt>ROC AUC</dt><dd id="m-auc">–</dd>
+              <dt>Threshold</dt><dd id="m-threshold">–</dd>
+              <dt>Training rows</dt><dd id="m-rows">–</dd>
+              <dt>Trained</dt><dd id="m-trained">–</dd>
+            </dl>
+          </section>
+          <section class="panel">
+            <h2>Analyst feedback</h2>
+            <dl class="model">
+              <dt>Cases reviewed</dt><dd id="f-reviewed">0</dd>
+              <dt>Confirmed fraud</dt><dd id="f-confirmed">0</dd>
+              <dt>Legitimate</dt><dd id="f-legitimate">0</dd>
+              <dt>Live precision</dt><dd id="f-precision">–</dd>
+            </dl>
+            <p class="muted small">Share of reviewed alerts that were real fraud. Reviewed cases export as labelled data for the next training run.</p>
+          </section>
+        </aside>
+      </div>
+    </section>
   </main>
+
+  <dialog id="account">
+    <form id="password-form" method="dialog">
+      <h2>Account</h2>
+      <p class="muted" id="account-info"></p>
+      <label>Current password<input name="current_password" type="password" autocomplete="current-password" required></label>
+      <label>New password<input name="new_password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <p class="error" id="password-message" role="alert" hidden></p>
+      <div class="row end">
+        <button type="button" id="account-close">Close</button>
+        <button type="submit" class="primary inline">Change password</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="/static/app.js"></script>
 </body>

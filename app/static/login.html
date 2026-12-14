@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · FraudShield</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <h1>FraudShield</h1>
+    <p class="subtitle">Fraud analyst console</p>
+
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" class="tab active" data-mode="login" aria-selected="true">Sign in</button>
+      <button type="button" role="tab" class="tab" data-mode="signup" aria-selected="false">Create account</button>
+    </div>
+
+    <form id="auth-form">
+      <label>Username<input name="username" autocomplete="username" required maxlength="32" autofocus></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <label id="confirm-row" hidden>Confirm password<input name="confirm" type="password" autocomplete="new-password"></label>
+      <p class="hint" id="hint" hidden>3–32 characters: letters, digits, dot, dash or underscore. Password at least 8 characters.</p>
+      <p class="error" id="error" role="alert" hidden></p>
+      <button type="submit" class="primary" id="submit">Sign in</button>
+    </form>
+  </main>
+
+  <script>
+    const form = document.getElementById("auth-form");
+    const error = document.getElementById("error");
+    let mode = "login";
+
+    function setMode(next) {
+      mode = next;
+      document.querySelectorAll(".tab").forEach((tab) => {
+        const active = tab.dataset.mode === mode;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", active);
+      });
+      const signup = mode === "signup";
+      document.getElementById("confirm-row").hidden = !signup;
+      document.getElementById("hint").hidden = !signup;
+      form.elements.confirm.required = signup;
+      form.elements.password.autocomplete = signup ? "new-password" : "current-password";
+      document.getElementById("submit").textContent = signup ? "Create account" : "Sign in";
+      error.hidden = true;
+    }
+
+    document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => setMode(tab.dataset.mode)));
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      error.hidden = true;
+      const { username, password, confirm } = Object.fromEntries(new FormData(form));
+      if (mode === "signup" && password !== confirm) {
+        error.textContent = "Passwords do not match.";
+        error.hidden = false;
+        return;
+      }
+      const res = await fetch(mode === "signup" ? "/api/signup" : "/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      if (res.ok) {
+        location.href = "/";
+        return;
+      }
+      const body = await res.json().catch(() => ({}));
+      error.textContent = typeof body.detail === "string" ? body.detail : "Check your details and try again.";
+      error.hidden = false;
+    });
+  </script>
+</body>
+</html>

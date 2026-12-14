@@ -3,7 +3,7 @@
 Real-time credit card fraud detection with an automated MLOps pipeline.
 
 A FastAPI service scores card transactions as genuine or fraudulent, a simulator streams live
-traffic, and a dashboard shows each decision with the reasons behind it. Every push to GitHub
+traffic, and analysts work the alerts in a web console. Every push to GitHub
 retrains the model, checks its quality, scans for leaked secrets and vulnerable packages, publishes
 Docker images and rolls them out to Kubernetes without downtime. Logs from every pod flow into
 the ELK stack, where a Kibana dashboard tracks fraud trends, latency, model versions and autoscaling.
@@ -50,10 +50,26 @@ split; the one with the best validation average precision is kept and its decisi
 for F1. Each model is versioned as `<semver>-<git commit>`, and the version is attached to every
 prediction, shown on the dashboard and indexed in Kibana.
 
+### Analyst console
+
+Analysts create an account and sign in; passwords are hashed with scrypt and sessions are kept in
+Redis, so every pod recognises them. Five failed sign-ins lock an account for five minutes.
+
+| Page | What it does |
+|---|---|
+| Overview | live transactions with score, decision and risk signals; totals, throughput and latency |
+| Review queue | every flagged transaction opens a case; review it against the card's recent activity, then confirm fraud (optionally blocking the card) or mark it legitimate, with a note |
+| Cards | look up a card's recent transactions; block or unblock it. Payments on a blocked card are declined immediately |
+| Check transaction | score hand-entered details without recording them |
+| Model | candidate comparison from training, the serving model's metrics, and live precision from analyst reviews |
+
+Reviewed cases export as a labelled CSV (`/api/reviews.csv`) for the next training set. Reviews,
+blocks, sign-ins and exports are logged as `audit` events and indexed in `fraudshield-app-*`.
+
 ## Repository layout
 
 ```
-app/            FastAPI service, dashboard (app/static), JSON logging
+app/            FastAPI service, analyst console (app/static), accounts, JSON logging
 ml/             data generator, training, quality gate, model wrapper, config.yaml
 simulator/      live traffic generator (normal and "Black Friday" surge modes)
 tests/          pytest suite
@@ -78,7 +94,7 @@ pip install -r requirements-dev.txt
 python -m ml.generate_data && python -m ml.train && python -m ml.evaluate
 pytest
 
-docker compose up --build -d          # API + dashboard on http://localhost:8000, Redis, simulator
+docker compose up --build -d          # API + console on http://localhost:8000, Redis, simulator
 ```
 
 ### Kubernetes
@@ -90,7 +106,7 @@ cd ansible
 ansible-playbook deploy.yml -e registry_user=<docker hub user> -e image_tag=<tag>
 ```
 
-The dashboard is served at `http://$(minikube ip):30080`.
+The console is served at `http://$(minikube ip):30080`.
 
 ### Logging
 
@@ -107,7 +123,7 @@ JSON lines and writes three daily indices:
 |---|---|
 | `fraudshield-predictions-*` | every scored transaction: amount, score, decision, risk signals, model version, pod, latency |
 | `fraudshield-simulator-*` | ground truth from the simulator: whether each fraud was caught or missed |
-| `fraudshield-app-*` | service start-ups, requests, warnings and errors |
+| `fraudshield-app-*` | service start-ups, requests, analyst audit events, warnings and errors |
 
 Elasticsearch and Kibana listen on `localhost` only, Logstash only on the Minikube network, and
 telemetry and automatic downloads are switched off.
@@ -130,7 +146,8 @@ read-only `jenkins` policy and the AppRole Jenkins logs in with. After a restart
 
 | Scenario | How |
 |---|---|
-| Live update without downtime | change the app, push; refresh the dashboard during the rollout |
+| Live update without downtime | change the app, push; refresh the console during the rollout |
+| Stop a compromised card | confirm a case with "Block card" ticked; the card's next payment shows as declined |
 | Black Friday surge | `ansible-playbook ansible/traffic.yml -e mode=surge`, then `kubectl -n fraudshield get hpa -w` |
 | Quality gate blocks a weaker model | raise `quality_gate.min_recall` in `ml/config.yaml` above the current recall (or weaken the candidates), push |
 | Back to normal traffic | `ansible-playbook ansible/traffic.yml -e mode=normal` |
