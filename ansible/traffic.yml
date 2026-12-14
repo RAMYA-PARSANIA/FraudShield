@@ -1,0 +1,40 @@
+# Switch simulated traffic, e.g. for the Black Friday demo:
+#   ansible-playbook traffic.yml -e mode=surge
+#   ansible-playbook traffic.yml -e mode=normal
+- name: Change simulated traffic
+  hosts: k8s_control
+  gather_facts: false
+  vars:
+    mode: normal
+    rate: 5
+  tasks:
+    - name: Check the requested mode
+      ansible.builtin.assert:
+        that: mode in ["normal", "surge"]
+        fail_msg: "mode must be normal or surge, got {{ mode }}"
+
+    - name: Update simulator settings
+      kubernetes.core.k8s:
+        apply: true
+        definition:
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: simulator-config
+            namespace: "{{ namespace }}"
+          data:
+            MODE: "{{ mode }}"
+            RATE: "{{ rate | string }}"
+
+    - name: Restart the simulator with the new settings
+      kubernetes.core.k8s:
+        state: patched
+        kind: Deployment
+        name: simulator
+        namespace: "{{ namespace }}"
+        definition:
+          spec:
+            template:
+              metadata:
+                annotations:
+                  fraudshield/restarted-at: "{{ now(utc=true).isoformat() }}"

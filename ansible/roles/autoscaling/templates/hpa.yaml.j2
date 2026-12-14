@@ -1,0 +1,32 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: fraud-api
+  namespace: {{ namespace }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: fraud-api
+  minReplicas: {{ hpa_min_replicas }}
+  maxReplicas: {{ hpa_max_replicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ hpa_cpu_target }}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Pods
+          value: {{ hpa_scale_up_pods }}
+          periodSeconds: 15
+    scaleDown:
+      stabilizationWindowSeconds: {{ hpa_scale_down_window }}
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 30

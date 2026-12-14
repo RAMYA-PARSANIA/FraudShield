@@ -1,0 +1,4 @@
+- name: Autoscale the API between {{ hpa_min_replicas }} and {{ hpa_max_replicas }} pods
+  kubernetes.core.k8s:
+    apply: true
+    template: hpa.yaml.j2

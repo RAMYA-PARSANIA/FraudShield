@@ -1,0 +1,2 @@
+# how often metrics-server samples pod CPU; the autoscaler can only react this fast
+metrics_resolution: 15s

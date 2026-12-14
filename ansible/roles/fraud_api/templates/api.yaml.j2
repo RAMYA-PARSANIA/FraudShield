@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fraud-api
+  namespace: {{ namespace }}
+  labels:
+    app: fraud-api
+spec:
+  # no replica count here: the autoscaler owns it
+  revisionHistoryLimit: 5
+  minReadySeconds: 5
+  selector:
+    matchLabels:
+      app: fraud-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # start a new pod before stopping an old one: no capacity is lost during a release
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: fraud-api
+        app.kubernetes.io/version: "{{ image_tag }}"
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: api
+          image: {{ api_image }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: REDIS_URL
+              value: redis://redis:6379/0
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 3
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              # give the service time to stop routing here before shutdown begins
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: {{ api_cpu_request }}
+              memory: {{ api_memory_request }}
+            limits:
+              cpu: "{{ api_cpu_limit }}"
+              memory: {{ api_memory_limit }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fraud-api
+  namespace: {{ namespace }}
+spec:
+  type: NodePort
+  selector:
+    app: fraud-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      nodePort: {{ api_node_port }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: fraud-api
+  namespace: {{ namespace }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: fraud-api

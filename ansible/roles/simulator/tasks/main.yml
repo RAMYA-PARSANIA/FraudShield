@@ -1,0 +1,28 @@
+- name: Look up simulator settings
+  kubernetes.core.k8s_info:
+    kind: ConfigMap
+    name: simulator-config
+    namespace: "{{ namespace }}"
+  register: simulator_config
+
+# Created once and then left alone, so a release during a traffic surge
+# does not switch the simulator back to normal.
+- name: Create simulator settings
+  when: simulator_config.resources | length == 0
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: simulator-config
+        namespace: "{{ namespace }}"
+      data:
+        MODE: "{{ simulator_mode }}"
+        RATE: "{{ simulator_rate | string }}"
+
+- name: Deploy the simulator ({{ simulator_image }})
+  kubernetes.core.k8s:
+    apply: true
+    template: simulator.yaml.j2
+    wait: true
+    wait_timeout: 180

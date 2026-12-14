@@ -1,0 +1,26 @@
+- name: Roll out the scoring API ({{ api_image }})
+  kubernetes.core.k8s:
+    apply: true
+    template: api.yaml.j2
+    wait: true
+    wait_timeout: "{{ api_rollout_timeout }}"
+
+- name: Find the node address
+  kubernetes.core.k8s_info:
+    kind: Node
+  register: nodes
+
+- name: Check the new version is serving
+  vars:
+    node_ip: "{{ nodes.resources[0].status.addresses | selectattr('type', 'equalto', 'InternalIP') | map(attribute='address') | first }}"
+  ansible.builtin.uri:
+    url: "http://{{ node_ip }}:{{ api_node_port }}/health"
+    return_content: true
+  register: health
+  until: health.status == 200 and health.json.app_version == image_tag
+  retries: 10
+  delay: 3
+
+- name: Report the deployed version
+  ansible.builtin.debug:
+    msg: "Serving build {{ health.json.app_version }} with model {{ health.json.model_version }}"

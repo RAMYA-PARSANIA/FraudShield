@@ -1,0 +1,40 @@
+- name: Create the namespace
+  kubernetes.core.k8s:
+    apply: true
+    definition:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: "{{ namespace }}"
+        labels:
+          app.kubernetes.io/part-of: fraudshield
+
+- name: Look up metrics-server
+  kubernetes.core.k8s_info:
+    kind: Deployment
+    name: metrics-server
+    namespace: kube-system
+  register: metrics_server
+
+- name: Require metrics-server (needed by the autoscaler)
+  ansible.builtin.assert:
+    that: metrics_server.resources | length == 1
+    fail_msg: "metrics-server is missing; run: minikube addons enable metrics-server"
+
+- name: Sample pod CPU every {{ metrics_resolution }}
+  vars:
+    current_args: "{{ metrics_server.resources[0].spec.template.spec.containers[0].args }}"
+    wanted_arg: "--metric-resolution={{ metrics_resolution }}"
+  when: wanted_arg not in current_args
+  kubernetes.core.k8s:
+    state: patched
+    kind: Deployment
+    name: metrics-server
+    namespace: kube-system
+    definition:
+      spec:
+        template:
+          spec:
+            containers:
+              - name: metrics-server
+                args: "{{ current_args | reject('match', '--metric-resolution=') | list + [wanted_arg] }}"

@@ -1,0 +1,8 @@
+namespace: fraudshield
+
+# Jenkins overrides these: -e registry_user=<docker hub user> -e image_tag=<build>
+registry_user: fraudshield
+image_tag: local
+
+api_image: "{{ registry_user }}/fraudshield-api:{{ image_tag }}"
+simulator_image: "{{ registry_user }}/fraudshield-simulator:{{ image_tag }}"

@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simulator
+  namespace: {{ namespace }}
+  labels:
+    app: simulator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: simulator
+  template:
+    metadata:
+      labels:
+        app: simulator
+        app.kubernetes.io/version: "{{ image_tag }}"
+    spec:
+      containers:
+        - name: simulator
+          image: {{ simulator_image }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: API_URL
+              value: http://fraud-api:8000
+          envFrom:
+            - configMapRef:
+                name: simulator-config
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi

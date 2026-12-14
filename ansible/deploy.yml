@@ -1,0 +1,9 @@
+- name: Deploy FraudShield to Kubernetes
+  hosts: k8s_control
+  gather_facts: false
+  roles:
+    - cluster
+    - redis
+    - fraud_api
+    - autoscaling
+    - simulator

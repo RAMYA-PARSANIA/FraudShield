@@ -1,0 +1,3 @@
+# starting traffic; change it later with traffic.yml
+simulator_mode: normal
+simulator_rate: 5

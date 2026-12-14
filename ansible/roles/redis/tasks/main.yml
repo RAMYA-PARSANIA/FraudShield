@@ -1,0 +1,6 @@
+- name: Deploy Redis
+  kubernetes.core.k8s:
+    apply: true
+    template: redis.yaml.j2
+    wait: true
+    wait_timeout: 180

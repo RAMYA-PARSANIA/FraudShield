@@ -1,0 +1,6 @@
+hpa_min_replicas: 2
+hpa_max_replicas: 8
+hpa_cpu_target: 50
+# react quickly to a spike, release capacity slowly
+hpa_scale_up_pods: 2
+hpa_scale_down_window: 60

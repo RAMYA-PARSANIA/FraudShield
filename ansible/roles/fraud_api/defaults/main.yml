@@ -1,0 +1,6 @@
+api_node_port: 30080
+api_cpu_request: 200m
+api_cpu_limit: "1"
+api_memory_request: 192Mi
+api_memory_limit: 384Mi
+api_rollout_timeout: 300
