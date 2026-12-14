@@ -1,0 +1,35 @@
+model:
+  name: fraudshield
+  version: 1.0.0
+
+data:
+  path: data/transactions.csv
+  rows: 100000
+  customers: 2000
+  fraud_rate: 0.015
+  seed: 42
+
+training:
+  seed: 42
+  val_size: 0.2
+  test_size: 0.2
+  selection_metric: average_precision
+  candidates:
+    logistic_regression:
+      alpha: 1.0
+    random_forest:
+      n_estimators: 200
+      max_depth: 14
+      min_samples_leaf: 2
+    hist_gradient_boosting:
+      max_iter: 300
+      learning_rate: 0.08
+      max_leaf_nodes: 31
+
+quality_gate:
+  min_precision: 0.80
+  min_recall: 0.75
+  # how much worse than the production model a new model may be
+  max_drop: 0.02
+
+artifacts_dir: artifacts
