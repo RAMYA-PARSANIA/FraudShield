@@ -11,7 +11,9 @@ WORKDIR /app
 RUN useradd --system --uid 10001 --no-create-home app
 
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+# pip and setuptools are only needed to install; removing them shrinks the attack surface
+RUN pip install -r requirements.txt \
+ && pip uninstall -y setuptools pip
 
 COPY ml/ ml/
 COPY app/ app/
