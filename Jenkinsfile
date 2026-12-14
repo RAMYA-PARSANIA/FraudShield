@@ -112,10 +112,23 @@ pipeline {
                 withVault(configuration: vaultConfig, vaultSecrets: dockerhubLogin) {
                     sh '''
                         set +x
-                        printf '%s' "$DOCKERHUB_TOKEN" | tr -d '\r\n' | docker login -u "$DOCKERHUB_USER" --password-stdin
+                        # a brief network or DNS hiccup should not fail a release
+                        with_retries() {
+                            attempt=1
+                            until "$@"; do
+                                [ "$attempt" -ge 3 ] && return 1
+                                attempt=$((attempt + 1))
+                                echo "retrying in 10s (attempt $attempt of 3)"
+                                sleep 10
+                            done
+                        }
+                        login() {
+                            printf '%s' "$DOCKERHUB_TOKEN" | tr -d '\\r\\n' | docker login -u "$DOCKERHUB_USER" --password-stdin
+                        }
+                        with_retries login
                         for image in "$API_IMAGE" "$SIM_IMAGE"; do
-                            docker push "$image:$IMAGE_TAG"
-                            docker push "$image:latest"
+                            with_retries docker push "$image:$IMAGE_TAG"
+                            with_retries docker push "$image:latest"
                         done
                     '''
                 }
