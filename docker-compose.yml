@@ -1,0 +1,43 @@
+# Local stack: Redis, scoring API (with dashboard) and the traffic simulator.
+# Train a model first (python -m ml.generate_data && python -m ml.train), then:
+#   docker compose up --build
+# Surge traffic:  MODE=surge docker compose up -d simulator
+
+name: fraudshield
+
+services:
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${TAG:-local}
+    image: ${DOCKERHUB_USER:-fraudshield}/fraudshield-api:${TAG:-local}
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  simulator:
+    build:
+      context: .
+      dockerfile: simulator/Dockerfile
+    image: ${DOCKERHUB_USER:-fraudshield}/fraudshield-simulator:${TAG:-local}
+    environment:
+      API_URL: http://api:8000
+      RATE: ${RATE:-5}
+      MODE: ${MODE:-normal}
+    depends_on:
+      api:
+        condition: service_healthy

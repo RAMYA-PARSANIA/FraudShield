@@ -32,7 +32,11 @@ def setup_logging(service):
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
-    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+    for name in ("uvicorn", "uvicorn.error"):
         logger = logging.getLogger(name)
         logger.handlers = []
         logger.propagate = True
+    # requests are logged by the app's own middleware
+    access = logging.getLogger("uvicorn.access")
+    access.handlers = []
+    access.propagate = False

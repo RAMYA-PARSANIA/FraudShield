@@ -78,3 +78,9 @@ def test_dashboard_is_served(client):
     resp = client.get("/")
     assert resp.status_code == 200
     assert "FraudShield" in resp.text
+
+
+def test_tiny_amount_with_zero_spend_ratio_is_accepted(client, gen):
+    # a 1 rupee card-testing charge on a big spender rounds to a ratio of 0.0
+    txn = {**payload(gen.generate()), "amount": 1.0, "amount_to_avg_ratio": 0.0}
+    assert client.post("/api/predict", json=txn).status_code == 200

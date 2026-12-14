@@ -25,7 +25,7 @@ class Transaction(BaseModel):
     is_foreign: bool
     minutes_since_last_txn: float = Field(ge=0)
     txn_count_24h: int = Field(ge=0, le=1000)
-    amount_to_avg_ratio: float = Field(gt=0)
+    amount_to_avg_ratio: float = Field(ge=0)
 
 
 class Prediction(BaseModel):
