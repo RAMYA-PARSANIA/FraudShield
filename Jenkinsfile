@@ -112,7 +112,7 @@ pipeline {
                 withVault(configuration: vaultConfig, vaultSecrets: dockerhubLogin) {
                     sh '''
                         set +x
-                        echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
+                        printf '%s' "$DOCKERHUB_TOKEN" | tr -d '\r\n' | docker login -u "$DOCKERHUB_USER" --password-stdin
                         for image in "$API_IMAGE" "$SIM_IMAGE"; do
                             docker push "$image:$IMAGE_TAG"
                             docker push "$image:latest"
