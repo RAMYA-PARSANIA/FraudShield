@@ -12,3 +12,10 @@ Dockerfile
 simulator/Dockerfile
 Jenkinsfile
 *.md
+ansible
+elk
+vault
+reports
+artifacts/*
+!artifacts/model.joblib
+!artifacts/metrics.json

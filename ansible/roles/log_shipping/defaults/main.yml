@@ -1,0 +1,5 @@
+logging_namespace: logging
+filebeat_image: elastic/filebeat:9.5.7
+# Logstash runs on the host; host.minikube.internal points at it from inside the cluster
+logstash_host: host.minikube.internal
+logstash_port: 5044

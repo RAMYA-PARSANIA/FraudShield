@@ -1,0 +1,19 @@
+filebeat.inputs:
+  - type: filestream
+    id: {{ namespace }}-containers
+    paths:
+      - /var/log/containers/*_{{ namespace }}_*.log
+    prospector.scanner.symlinks: true
+    parsers:
+      - container: ~
+    processors:
+      - add_kubernetes_metadata:
+          host: ${NODE_NAME}
+          matchers:
+            - logs_path:
+                logs_path: /var/log/containers/
+
+output.logstash:
+  hosts: ["{{ logstash_host }}:{{ logstash_port }}"]
+
+logging.level: warning

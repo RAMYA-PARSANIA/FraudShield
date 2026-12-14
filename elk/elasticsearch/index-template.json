@@ -1,0 +1,45 @@
+{
+  "index_patterns": ["fraudshield-*"],
+  "priority": 200,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0
+    },
+    "mappings": {
+      "dynamic_templates": [
+        {
+          "strings_as_keywords": {
+            "match_mapping_type": "string",
+            "mapping": { "type": "keyword", "ignore_above": 1024 }
+          }
+        }
+      ],
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "scored_at": { "type": "date" },
+        "message": { "type": "text" },
+        "error": { "type": "text" },
+        "amount": { "type": "float" },
+        "fraud_probability": { "type": "float" },
+        "latency_ms": { "type": "float" },
+        "duration_ms": { "type": "float" },
+        "distance_from_home_km": { "type": "float" },
+        "minutes_since_last_txn": { "type": "float" },
+        "amount_to_avg_ratio": { "type": "float" },
+        "rate_per_sec": { "type": "float" },
+        "hour": { "type": "integer" },
+        "txn_count_24h": { "type": "integer" },
+        "status": { "type": "integer" },
+        "sent": { "type": "long" },
+        "failed": { "type": "long" },
+        "flagged": { "type": "integer" },
+        "is_fraud": { "type": "boolean" },
+        "card_present": { "type": "boolean" },
+        "is_foreign": { "type": "boolean" },
+        "actual_fraud": { "type": "boolean" },
+        "predicted_fraud": { "type": "boolean" }
+      }
+    }
+  }
+}

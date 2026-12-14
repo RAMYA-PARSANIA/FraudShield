@@ -1,2 +1,136 @@
 # FraudShield
-Real-Time credit card fraud detection using MLOps
+
+Real-time credit card fraud detection with an automated MLOps pipeline.
+
+A FastAPI service scores card transactions as genuine or fraudulent, a simulator streams live
+traffic, and a dashboard shows each decision with the reasons behind it. Every push to GitHub
+retrains the model, checks its quality, scans for leaked secrets and vulnerable packages, publishes
+Docker images and rolls them out to Kubernetes without downtime. Logs from every pod flow into
+the ELK stack, where a Kibana dashboard tracks fraud trends, latency, model versions and autoscaling.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    dev[git push] --> gh[GitHub]
+    gh -- webhook via ngrok --> jenkins[Jenkins]
+    vault[(HashiCorp Vault)] -. Docker Hub token .-> jenkins
+    jenkins -- images --> hub[(Docker Hub)]
+    jenkins -- ansible-playbook --> k8s
+
+    subgraph k8s[Kubernetes - Minikube]
+        sim[simulator] --> api[fraud-api pods<br/>autoscaled 2-8]
+        api --> redis[(Redis)]
+        fb[Filebeat]
+    end
+    hub -. pull .-> k8s
+
+    fb --> ls[Logstash] --> es[(Elasticsearch)] --> kb[Kibana]
+```
+
+### Pipeline
+
+| Stage | What happens | Stops the release when |
+|---|---|---|
+| Secret scan | gitleaks scans every commit | a credential is found in history |
+| Unit tests | pytest, results published in Jenkins | any test fails |
+| Train model | generate transactions, train three candidate models, keep the best | |
+| Model quality gate | compare against thresholds and against the model in production | precision or recall too low, or worse than production |
+| Build images | API and simulator images tagged `<build>-<commit>` | |
+| Image scan | Trivy scans both images | a fixable critical vulnerability is found |
+| Push to Docker Hub | credentials read from Vault at run time | |
+| Deploy | Ansible roles roll out to Kubernetes and confirm the new build is serving | the rollout or health check fails |
+
+### Model
+
+Training data comes from `ml/generate_data.py`, which models 2,000 cardholders across Indian
+cities and four fraud patterns: card testing, account takeover, cloned cards and fraud that mimics
+normal spending. Logistic regression, random forest and gradient boosting are trained on the same
+split; the one with the best validation average precision is kept and its decision threshold is tuned
+for F1. Each model is versioned as `<semver>-<git commit>`, and the version is attached to every
+prediction, shown on the dashboard and indexed in Kibana.
+
+## Repository layout
+
+```
+app/            FastAPI service, dashboard (app/static), JSON logging
+ml/             data generator, training, quality gate, model wrapper, config.yaml
+simulator/      live traffic generator (normal and "Black Friday" surge modes)
+tests/          pytest suite
+ansible/        deploy.yml, traffic.yml and roles: cluster, redis, fraud_api,
+                autoscaling, simulator, log_shipping
+vault/          Vault server config, Jenkins policy, setup and unseal scripts
+elk/            Elasticsearch, Logstash, Kibana stack and the saved dashboard
+Dockerfile      API image; simulator/Dockerfile for the simulator image
+Jenkinsfile     CI/CD pipeline
+```
+
+## Running it
+
+Requirements: Docker, Minikube, kubectl, Ansible with `kubernetes.core`, Python 3.14, Jenkins,
+HashiCorp Vault, ngrok.
+
+### Locally
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m ml.generate_data && python -m ml.train && python -m ml.evaluate
+pytest
+
+docker compose up --build -d          # API + dashboard on http://localhost:8000, Redis, simulator
+```
+
+### Kubernetes
+
+```bash
+minikube start
+minikube addons enable metrics-server
+cd ansible
+ansible-playbook deploy.yml -e registry_user=<docker hub user> -e image_tag=<tag>
+```
+
+The dashboard is served at `http://$(minikube ip):30080`.
+
+### Logging
+
+```bash
+docker compose -f elk/docker-compose.yml up -d    # start after Minikube
+```
+
+Kibana runs at `http://localhost:5601`; the **FraudShield: live fraud monitoring** dashboard is
+imported automatically. Filebeat (deployed by the `log_shipping` role) reads the logs of every pod in
+the `fraudshield` namespace and sends them to Logstash on the Minikube network. Logstash parses the
+JSON lines and writes three daily indices:
+
+| Index | Contents |
+|---|---|
+| `fraudshield-predictions-*` | every scored transaction: amount, score, decision, risk signals, model version, pod, latency |
+| `fraudshield-simulator-*` | ground truth from the simulator: whether each fraud was caught or missed |
+| `fraudshield-app-*` | service start-ups, requests, warnings and errors |
+
+Elasticsearch and Kibana listen on `localhost` only, Logstash only on the Minikube network, and
+telemetry and automatic downloads are switched off.
+
+### Secrets
+
+Vault runs as a service on `127.0.0.1:8200`. `vault/configure.sh` enables the KV store, the
+read-only `jenkins` policy and the AppRole Jenkins logs in with. After a restart, unseal it with
+`vault/unseal.sh`. The Docker Hub token is stored at `secret/fraudshield/dockerhub`.
+
+### Jenkins
+
+- Plugins: Pipeline, Git, GitHub, HashiCorp Vault
+- Credential `vault-approle` (Vault App Role Credential) with the role and secret ID from
+  `vault/configure.sh --new-secret-id`
+- Pipeline job from SCM with **GitHub hook trigger for GITScm polling**
+- GitHub webhook: `https://<ngrok domain>/github-webhook/`, forwarded with `ngrok http 8080`
+
+## Demo
+
+| Scenario | How |
+|---|---|
+| Live update without downtime | change the app, push; refresh the dashboard during the rollout |
+| Black Friday surge | `ansible-playbook ansible/traffic.yml -e mode=surge`, then `kubectl -n fraudshield get hpa -w` |
+| Quality gate blocks a weaker model | raise `quality_gate.min_recall` in `ml/config.yaml` above the current recall (or weaken the candidates), push |
+| Back to normal traffic | `ansible-playbook ansible/traffic.yml -e mode=normal` |

@@ -1,0 +1,6 @@
+- name: Ship {{ namespace }} pod logs to Logstash with Filebeat
+  kubernetes.core.k8s:
+    apply: true
+    template: filebeat.yaml.j2
+    wait: true
+    wait_timeout: 180

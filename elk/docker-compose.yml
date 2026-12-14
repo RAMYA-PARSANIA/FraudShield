@@ -1,0 +1,81 @@
+# Logging stack. Filebeat in the cluster ships pod logs to Logstash, which
+# stores them in Elasticsearch for the Kibana dashboard.
+#   docker compose -f elk/docker-compose.yml up -d     (start Minikube first)
+#   Kibana: http://localhost:5601
+
+name: fraudshield-elk
+
+services:
+  elasticsearch:
+    image: elasticsearch:9.5.7
+    environment:
+      discovery.type: single-node
+      cluster.name: fraudshield
+      # local single-user setup, reachable only from this machine
+      xpack.security.enabled: "false"
+      # no automatic downloads from Elastic: everything stays on this machine
+      ingest.geoip.downloader.enabled: "false"
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s'"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  logstash:
+    image: logstash:9.5.7
+    environment:
+      LS_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
+    ports:
+      # only on the Minikube network, where Filebeat runs
+      - "192.168.49.1:5044:5044"
+    mem_limit: 1g
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  kibana:
+    image: kibana:9.5.7
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      # no usage telemetry or news feed calls to Elastic
+      TELEMETRY_OPTIN: "false"
+      TELEMETRY_ALLOWCHANGINGOPTINSTATUS: "false"
+      NEWSFEED_ENABLED: "false"
+      SECURITY_SHOWINSECURECLUSTERWARNING: "false"
+    ports:
+      - "127.0.0.1:5601:5601"
+    mem_limit: 1g
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:5601/api/status | grep -q '\"overall\":{\"level\":\"available\"'"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  # one-off: index template, data views and the dashboard
+  setup:
+    image: elasticsearch:9.5.7
+    entrypoint: ["bash", "/setup/setup.sh"]
+    volumes:
+      - ./setup.sh:/setup/setup.sh:ro
+      - ./elasticsearch:/setup/elasticsearch:ro
+      - ./kibana:/setup/kibana:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      kibana:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  esdata:
