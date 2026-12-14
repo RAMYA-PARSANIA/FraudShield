@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FraudShield</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>FraudShield</h1>
+      <p class="subtitle">Real-time card transaction monitoring</p>
+    </div>
+    <div class="meta">
+      <span class="chip" title="Model serving predictions">Model <strong id="model-version">–</strong></span>
+      <span class="chip" title="Application build">Build <strong id="app-version">–</strong></span>
+      <span class="chip" title="Pod that answered the last request">Pod <strong id="pod">–</strong></span>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main>
+    <section class="tiles" aria-label="Summary">
+      <div class="tile"><span class="label">Transactions scored</span><span class="value" id="total">0</span></div>
+      <div class="tile"><span class="label">Flagged as fraud</span><span class="value" id="flagged">0</span></div>
+      <div class="tile"><span class="label">Fraud rate</span><span class="value" id="rate">0%</span></div>
+      <div class="tile"><span class="label">Throughput</span><span class="value" id="throughput">0</span><span class="unit">txn / min</span></div>
+      <div class="tile"><span class="label">Model latency</span><span class="value" id="latency">–</span><span class="unit">ms, last 50</span></div>
+    </section>
+
+    <div class="columns">
+      <section class="panel feed">
+        <div class="panel-head">
+          <h2>Live transactions</h2>
+          <label class="toggle"><input type="checkbox" id="only-flagged"> Flagged only</label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th><th>Card</th><th>Merchant</th><th>City</th>
+                <th class="num">Amount</th><th class="num">Risk</th><th>Status</th><th>Signals</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p class="empty" id="empty">No transactions yet. Start the simulator to stream traffic.</p>
+        </div>
+      </section>
+
+      <aside>
+        <section class="panel">
+          <h2>Check a transaction</h2>
+          <div class="presets">
+            <button type="button" data-preset="normal">Everyday purchase</button>
+            <button type="button" data-preset="suspicious">Suspicious</button>
+          </div>
+          <form id="check">
+            <label>Amount (₹)<input name="amount" type="number" min="1" step="0.01" required></label>
+            <label>Category
+              <select name="merchant_category">
+                <option value="grocery">Grocery</option>
+                <option value="restaurant">Restaurant</option>
+                <option value="fuel">Fuel</option>
+                <option value="pharmacy">Pharmacy</option>
+                <option value="apparel">Apparel</option>
+                <option value="entertainment">Entertainment</option>
+                <option value="online_retail">Online retail</option>
+                <option value="electronics">Electronics</option>
+                <option value="travel">Travel</option>
+                <option value="gift_cards">Gift cards</option>
+              </select>
+            </label>
+            <label>Hour (0–23)<input name="hour" type="number" min="0" max="23" required></label>
+            <label>Distance from home (km)<input name="distance_from_home_km" type="number" min="0" step="0.1" required></label>
+            <label>Minutes since last txn<input name="minutes_since_last_txn" type="number" min="0" step="0.1" required></label>
+            <label>Transactions in 24h<input name="txn_count_24h" type="number" min="0" required></label>
+            <label>Amount vs usual spend<input name="amount_to_avg_ratio" type="number" min="0.01" step="0.01" required></label>
+            <label class="check"><input name="card_present" type="checkbox"> Card present</label>
+            <label class="check"><input name="is_foreign" type="checkbox"> Foreign location</label>
+            <button type="submit" class="primary">Score transaction</button>
+          </form>
+          <div id="result" class="result" hidden></div>
+        </section>
+
+        <section class="panel">
+          <h2>Model</h2>
+          <dl class="model" id="model">
+            <dt>Algorithm</dt><dd id="m-type">–</dd>
+            <dt>Precision</dt><dd id="m-precision">–</dd>
+            <dt>Recall</dt><dd id="m-recall">–</dd>
+            <dt>ROC AUC</dt><dd id="m-auc">–</dd>
+            <dt>Threshold</dt><dd id="m-threshold">–</dd>
+            <dt>Trained</dt><dd id="m-trained">–</dd>
+          </dl>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

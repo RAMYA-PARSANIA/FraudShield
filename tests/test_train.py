@@ -1,27 +1,10 @@
 import json
 
 import numpy as np
-import pytest
 
-from ml.config import load_config
-from ml.generate_data import TransactionGenerator, write_csv
+from ml.generate_data import TransactionGenerator
 from ml.model import FraudModel
-from ml.train import best_threshold, train
-
-
-@pytest.fixture(scope="module")
-def trained(tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("train")
-    data = tmp / "transactions.csv"
-    write_csv(TransactionGenerator(customers=300, fraud_rate=0.05, seed=11).dataset(6000), data)
-
-    cfg = load_config()
-    cfg["training"]["candidates"] = {
-        "logistic_regression": {},
-        "random_forest": {"n_estimators": 30, "max_depth": 8},
-    }
-    info, candidates = train(cfg, data, tmp / "artifacts")
-    return tmp / "artifacts", info, candidates
+from ml.train import best_threshold
 
 
 def test_writes_model_and_metrics(trained):

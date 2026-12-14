@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -24,13 +23,10 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 from ml.config import ROOT, load_config, resolve
-from ml.features import CATEGORICAL_FEATURES, MERCHANT_CATEGORIES, NUMERIC_FEATURES, BOOLEAN_FEATURES, TARGET
-from ml.model import to_frame
-
-SKEWED = ["amount", "distance_from_home_km", "minutes_since_last_txn", "txn_count_24h", "amount_to_avg_ratio"]
+from ml.features import FEATURES, TARGET
+from ml.model import FeatureEncoder
 
 MODELS = {
     "logistic_regression": lambda seed, p: LogisticRegression(
@@ -45,20 +41,9 @@ MODELS = {
 }
 
 
-def preprocessor():
-    skewed = Pipeline([("log", FunctionTransformer(np.log1p)), ("scale", StandardScaler())])
-    other = [c for c in NUMERIC_FEATURES if c not in SKEWED] + BOOLEAN_FEATURES
-    return ColumnTransformer([
-        ("skewed", skewed, SKEWED),
-        ("other", StandardScaler(), other),
-        ("cat", OneHotEncoder(categories=[MERCHANT_CATEGORIES], handle_unknown="ignore", sparse_output=False),
-         CATEGORICAL_FEATURES),
-    ])
-
-
 def build_candidates(candidates, seed):
     return {
-        name: Pipeline([("prep", preprocessor()), ("clf", MODELS[name](seed, params or {}))])
+        name: Pipeline([("prep", FeatureEncoder()), ("clf", MODELS[name](seed, params or {}))])
         for name, params in candidates.items()
     }
 
@@ -106,7 +91,7 @@ def train(cfg, data_path, out_dir):
     seed = tcfg["seed"]
 
     df = pd.read_csv(data_path)
-    X, y = to_frame(df), df[TARGET].astype(int)
+    X, y = df[FEATURES], df[TARGET].astype(int)
 
     X_rest, X_test, y_rest, y_test = train_test_split(
         X, y, test_size=tcfg["test_size"], stratify=y, random_state=seed
