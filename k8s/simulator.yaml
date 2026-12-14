@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simulator
+  namespace: fraudshield
+  labels:
+    app: simulator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: simulator
+  template:
+    metadata:
+      labels:
+        app: simulator
+    spec:
+      containers:
+        - name: simulator
+          image: fraudshield/fraudshield-simulator:local
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: API_URL
+              value: http://fraud-api:8000
+            - name: RATE
+              value: "5"
+            - name: MODE
+              value: normal
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi

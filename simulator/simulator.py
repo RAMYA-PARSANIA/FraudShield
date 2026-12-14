@@ -91,7 +91,11 @@ class Simulator:
         last_report = start
         tasks = set()
 
-        async with httpx.AsyncClient(timeout=5) as client:
+        # A fresh connection per transaction, as if each came from a different
+        # terminal. Kept-alive connections would pin all traffic to one pod and
+        # new pods added by the autoscaler would sit idle.
+        limits = httpx.Limits(max_keepalive_connections=0)
+        async with httpx.AsyncClient(timeout=5, limits=limits) as client:
             while duration is None or loop.time() - start < duration:
                 await self.slots.acquire()
                 txn = self.generator.generate(at=datetime.now(IST))
