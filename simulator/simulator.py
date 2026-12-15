@@ -34,6 +34,12 @@ def emit(event, **fields):
 
 
 def outcome(actual, predicted):
+    """Where one prediction lands in the confusion matrix.
+
+    caught / missed / false_alarm / clear are true positive, false negative,
+    false positive and true negative; Kibana builds live recall and precision
+    from these counts.
+    """
     if actual:
         return "caught" if predicted else "missed"
     return "false_alarm" if predicted else "clear"
@@ -55,6 +61,8 @@ class Simulator:
         self.sent = self.failed = 0
 
     async def send(self, client, txn):
+        # the API must never see the answer, so the fraud labels stay here
+        # and are only used to grade the response
         payload = {k: v for k, v in txn.items() if k not in LABEL_FIELDS}
         try:
             resp = await client.post(f"{self.api_url}/api/predict", json=payload)
