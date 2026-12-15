@@ -4,6 +4,11 @@ ONLINE_RISK_CATEGORIES = {"electronics", "gift_cards", "online_retail", "travel"
 
 
 def risk_signals(txn):
+    """Plain-language reasons a transaction looks risky, for the analyst.
+
+    These are fixed rules, separate from the model: they explain what stands
+    out about a payment and don't change its score or decision.
+    """
     signals = []
     if txn.txn_count_24h >= 6 and txn.minutes_since_last_txn < 5:
         signals.append(f"{txn.txn_count_24h} transactions in 24h, last {txn.minutes_since_last_txn:g} min ago")

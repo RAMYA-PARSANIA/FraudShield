@@ -97,6 +97,24 @@ pytest
 docker compose up --build -d          # API + console on http://localhost:8000, Redis, simulator
 ```
 
+To run one part of the test suite, e.g. the store: `pytest tests/test_store.py -q`.
+
+### Configuration
+
+Everything is set through environment variables, and every one has a default that works locally.
+
+| Variable | Used by | Default | Purpose |
+|---|---|---|---|
+| `REDIS_URL` | API | unset | shared state for all pods; when unset, an in-memory store is used (local runs, tests) |
+| `MODEL_PATH` | API | `artifacts/model.joblib` | trained model to serve |
+| `APP_VERSION` | API | `dev` | build shown on the dashboard and in logs |
+| `POD_NAME` | API | hostname | pod name attached to each prediction |
+| `LOG_LEVEL` | API | `INFO` | log verbosity |
+| `GIT_COMMIT` | training | `git rev-parse HEAD` | commit hash added to the model version (set by Jenkins) |
+| `API_URL`, `RATE`, `MODE` | simulator | `http://localhost:8000`, `5`, `normal` | target, transactions per second, `normal` or `surge` |
+| `SURGE_FACTOR`, `FRAUD_RATE` | simulator | `10`, `0.02` | rate multiplier in surge mode, share of fraudulent transactions |
+| `CUSTOMERS`, `CONCURRENCY` | simulator | `2000`, `50` | simulated cardholders, requests in flight at once |
+
 ### Kubernetes
 
 ```bash

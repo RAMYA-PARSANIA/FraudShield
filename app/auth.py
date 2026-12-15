@@ -20,6 +20,11 @@ _SCRYPT = {"n": 2**14, "r": 8, "p": 1, "dklen": 32}
 
 
 def hash_password(password):
+    """Hash a new password as "scrypt$<salt hex>$<digest hex>".
+
+    The salt travels with the digest, so verifying needs nothing but the
+    stored string, and two users with the same password get different hashes.
+    """
     salt = secrets.token_bytes(16)
     digest = hashlib.scrypt(password.encode(), salt=salt, **_SCRYPT)
     return f"scrypt${salt.hex()}${digest.hex()}"
@@ -31,6 +36,8 @@ def verify_password(password, stored):
     except (AttributeError, ValueError):
         return False
     digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), **_SCRYPT)
+    # compare_digest takes the same time however many characters match,
+    # so response times don't leak how close a guess was
     return hmac.compare_digest(digest.hex(), expected)
 
 
