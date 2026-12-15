@@ -130,7 +130,7 @@ telemetry and automatic downloads are switched off.
 
 ### Secrets
 
-Vault runs as a service on `127.0.0.1:8200`. `vault/configure.sh` enables the KV store, the
+Vault runs as service on `127.0.0.1:8200`. `vault/configure.sh` enables the KV store, the
 read-only `jenkins` policy and the AppRole Jenkins logs in with. After a restart, unseal it with
 `vault/unseal.sh`. The Docker Hub token is stored at `secret/fraudshield/dockerhub`.
 
