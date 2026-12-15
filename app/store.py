@@ -32,6 +32,8 @@ class MiniRedis:
         self._lock = threading.RLock()
 
     def _live(self, key):
+        # Expiry is lazy, like Redis itself: nothing sweeps old keys in the
+        # background, a key is dropped the first time it is read past its deadline.
         deadline = self._expires.get(key)
         if deadline is not None and deadline <= time.monotonic():
             self._data.pop(key, None)
@@ -157,6 +159,12 @@ class Store:
     # predictions
 
     def add_prediction(self, record, open_case):
+        """Record a scored transaction everywhere it is needed, in one round trip.
+
+        The recent feed, the counters, the card's history and (for flagged
+        transactions) the review case are all written through a single pipeline,
+        so a pod never leaves the dashboard totals out of step with the feed.
+        """
         stats = self.key("stats")
         pipe = self.r.pipeline()
         pipe.lpush(self.key("recent"), json.dumps(record))
