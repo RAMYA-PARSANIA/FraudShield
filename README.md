@@ -142,12 +142,50 @@ read-only `jenkins` policy and the AppRole Jenkins logs in with. After a restart
 - Pipeline job from SCM with **GitHub hook trigger for GITScm polling**
 - GitHub webhook: `https://<ngrok domain>/github-webhook/`, forwarded with `ngrok http 8080`
 
+### Starting and stopping
+
+Jenkins, Vault and Docker run as system services and start on boot. The rest is started by hand:
+
+```bash
+minikube start                                     # API, Redis, simulator and Filebeat come back up
+vault/unseal.sh                                    # Vault starts sealed after every restart
+docker compose -f elk/docker-compose.yml up -d     # Elasticsearch, Logstash, Kibana
+ngrok http 8080 --url=<ngrok domain>               # GitHub webhook to Jenkins; keep it running
+```
+
+| Service | Address |
+|---|---|
+| Analyst console | `http://$(minikube ip):30080` |
+| Kibana | `http://localhost:5601` |
+| Jenkins | `http://localhost:8080` |
+| Vault | `http://127.0.0.1:8200` |
+
+To stop, end ngrok with Ctrl+C, then:
+
+```bash
+docker compose -f elk/docker-compose.yml stop      # keeps indices and the saved dashboard
+minikube stop
+sudo systemctl stop jenkins vault                  # optional
+```
+
+Redis keeps its data in memory, so restarting the cluster clears accounts, cases and blocked cards;
+logs stay in Elasticsearch.
+
+Controlling traffic while the cluster runs:
+
+```bash
+kubectl -n fraudshield scale deploy simulator --replicas=0    # pause traffic (1 to resume)
+(cd ansible && ansible-playbook traffic.yml -e mode=surge)    # Black Friday surge
+(cd ansible && ansible-playbook traffic.yml -e mode=normal)   # back to normal
+kubectl -n fraudshield get hpa -w                             # watch the autoscaler
+```
+
 ## Demo
 
 | Scenario | How |
 |---|---|
 | Live update without downtime | change the app, push; refresh the console during the rollout |
 | Stop a compromised card | confirm a case with "Block card" ticked; the card's next payment shows as declined |
-| Black Friday surge | `ansible-playbook ansible/traffic.yml -e mode=surge`, then `kubectl -n fraudshield get hpa -w` |
+| Black Friday surge | `cd ansible && ansible-playbook traffic.yml -e mode=surge`, then `kubectl -n fraudshield get hpa -w` |
 | Quality gate blocks a weaker model | raise `quality_gate.min_recall` in `ml/config.yaml` above the current recall (or weaken the candidates), push |
-| Back to normal traffic | `ansible-playbook ansible/traffic.yml -e mode=normal` |
+| Back to normal traffic | `cd ansible && ansible-playbook traffic.yml -e mode=normal` |
